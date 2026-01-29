@@ -35,6 +35,8 @@ def prune_cot_columns(df) -> Tuple[pd.DataFrame, Dict[str, List[str]]]:
         else:
             # Create new from legacy
             df[new_date_col] = legacy_dates
+        # Ensure the type of the new_date_col is datetime.date
+        df[new_date_col] = df[new_date_col].astype('datetime64[ns]').dt.date
 
         # Ensure new_date_col is treated as a kept column
         if new_date_col not in cols:
