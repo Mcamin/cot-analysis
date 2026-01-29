@@ -3,6 +3,22 @@ from config.settings import CNN_FG_URL, HEADERS
 import pandas as pd
 import requests
 
+def _parse_cnn_timestamp(ts):
+    """
+    CNN sometimes returns:
+    - milliseconds since epoch (int)
+    - ISO-8601 string (e.g. '2026-01-29T12:57:16+00:00')
+    """
+    if ts is None:
+        return pd.NaT
+
+    # Milliseconds (int or numeric string)
+    if isinstance(ts, (int, float)) or (isinstance(ts, str) and ts.isdigit()):
+        return pd.to_datetime(ts, unit="ms", utc=True)
+
+    # ISO-8601 string
+    return pd.to_datetime(ts, utc=True, errors="coerce")
+
 def get_fear_greed_index() -> dict:
     """
     Fetch latest CNN Fear & Greed Index (robust to CNN bot protection).
@@ -23,7 +39,7 @@ def get_fear_greed_index() -> dict:
         return {
             "value": int(fg["score"]),
             "classification": fg["rating"],
-            "timestamp": pd.to_datetime(fg["timestamp"], unit="ms"),
+            "timestamp":_parse_cnn_timestamp(fg.get("timestamp")),
         }
 
     except Exception as e:
