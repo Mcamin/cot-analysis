@@ -20,10 +20,10 @@ cot-analysis/
 │   ├── transform.py          # Long-format data reshaping (Canonical COT format).
 │   └── utils.py              # Data validation and safe numeric coercion.
 ├── notebooks/
-│   ├── COT_reports.ipynb     # Primary analysis workflow and visualization.
-│   └── dataset/              # Local storage for downloaded COT data zips (2010-2026).
+│   └──  COT_reports.ipynb     # Primary analysis workflow and visualization.
 ├── docs/
-│   └── COT_DATA_DICTIONARY.md # Reference for CFTC column definitions.
+│   ├── COT_DATA_DICTIONARY.md # Reference for CFTC column definitions.
+│   └── COT_CONCEPTS_AND_FEATURES.md # Explanation of participants, terms, and feature engineering.
 └── README.md                 # Project documentation.
 ```
 
@@ -48,7 +48,7 @@ cot-analysis/
 1. Clone the repository.
 2. Install dependencies (recommended to use a virtual environment):
    ```bash
-   pip install pandas numpy matplotlib
+   pip install pandas numpy matplotlib cftc-cot
    ```
 
 ### Usage
@@ -56,6 +56,35 @@ cot-analysis/
 2.  **Download Data**: Run the initial cells to fetch COT reports (defaults to 2010-2026).
 3.  **Analyze Markets**: Use the `get_market_data` helper to focus on specific instruments (e.g., "NASDAQ-100 CONSOLIDATED").
 4.  **Generate Bias**: Execute the `cot_weekly_bias_engine` to see institutional sentiment breakdown.
+
+## Core API & Utility Reference
+
+This project is powered by a modular suite of helpers designed for high-performance COT analysis.
+
+### `helpers/cot_helpers.py` (Data Management)
+- **`prune_cot_columns(df)`**: Strips 100+ raw CFTC columns down to a stable, trading-relevant subset. Handles legacy date format normalization.
+- **`get_available_markets(df)`**: Builds a validated list of unique market prefixes (e.g., "NASDAQ-100") for easier lookup.
+- **`get_market_data(df, query)`**: Case-insensitive substring matching to extract specific contract data (e.g., matching "GOLD" to "GOLD - COMMODITY EXCHANGE").
+
+### `helpers/transform.py` (Reshaping)
+- **`make_cot_canonical(df, groups)`**: Transforms wide-format CFTC data into a long-format "Canonical" schema, aligning multiple participant groups into a uniform structure.
+
+### `helpers/features.py` (Quantitative Analysis)
+- **`build_features(df_canonical)`**: The primary pipeline. Calculates z-scores, percentile ranks, and automatically assigns market regime labels (e.g., "Short Covering").
+- **`add_positioning_stats(df)`**: Adds rolling 52-week statistical benchmarks to gauge positioning extremity.
+- **`latest_snapshot(df)`**: Extracts the most recent week's data for all markets, sorted by crowding risk.
+
+### `helpers/bias.py` (Scoring Engine)
+- **`cot_weekly_bias_engine(df_features, market, date)`**: Processes engineered features through a weighted logic gate to produce a final Bullish/Bearish/Neutral bias and a 0-10 confidence score.
+- **`group_direction_score(row)`**: The underlying logic that converts individual group positioning and momentum into a raw directional component.
+
+### `helpers/utils.py` (Validation & Safety)
+- **`coerce_cot_numeric(df)`**: Robustly converts raw string data (with commas/whitespace) into clean numeric formats for arithmetic operations.
+- **`require_columns(df, cols)`**: Internal validator to ensure required data fields are present before processing.
+
+### `helpers/fear_and_greed_index.py` (Sentiment Integration)
+- **`get_fear_greed_index()`**: Fetches the latest CNN Fear & Greed score as a secondary sentiment overlay.
+- **`get_fear_greed_history()`**: Retrieves historical sentiment data for correlation analysis.
 
 ## 📊 Data Source
 Data is sourced directly from the **Commodity Futures Trading Commission (CFTC)** Commitment of Traders reports. The tool specifically targets the Disaggregated and TFF reports to distinguish between institutional commercial and non-commercial participants.
