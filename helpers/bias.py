@@ -1,5 +1,6 @@
 import pandas as pd
-from typing import Dict
+from typing import Dict, Optional
+
 
 def group_direction_score(row: pd.Series) -> float:
     """
@@ -29,17 +30,72 @@ def group_direction_score(row: pd.Series) -> float:
 
     return score
 
-def cot_weekly_bias_engine(df_feat: pd.DataFrame, market: str, group_weights: Dict[str, float]) -> Dict[str, object]:
+def cot_weekly_bias_engine(
+    df_feat: pd.DataFrame,
+    market: str,
+    group_weights: Dict[str, float],
+    date: Optional[pd.Timestamp] = None,
+) -> Dict[str, object]:
     """
-    Produce weekly bias from the latest snapshot for a given market.
-    Returns bias, confidence(0-10), score, breakdown table.
-    """
-    latest_date = df_feat["date"].max()
+    Produce weekly bias for a given market (substring match) and optional date.
 
-    snap = df_feat[(df_feat["market"] == market) & (df_feat["date"] == latest_date)].copy()
+    Parameters
+    ----------
+    df_feat : pd.DataFrame
+        Featured canonical COT dataframe with at least: date, market, group, net, net_change, regime,
+        extreme_long, extreme_short.
+    market : str
+        Market selector. Can be a substring of df_feat["market"] (case-insensitive).
+        Since df_feat is typically pre-filtered to one market, this function will:
+          - try substring match
+          - if multiple matches, it will use the first (sorted) match
+    group_weights : Dict[str, float]
+        Group weights for scoring.
+    date : Optional[pd.Timestamp]
+        Report "as of" date to score. If None, defaults to latest date in df_feat.
+
+    Returns
+    -------
+    Dict[str, object]
+        market (resolved full market name), date (resolved date), bias, confidence, score, breakdown.
+    """
+    # Resolve date (default = latest)
+    if date is None:
+        target_date = pd.to_datetime(df_feat["date"], errors="coerce").max()
+    else:
+        target_date = pd.to_datetime(date)
+
+    # Resolve market (substring match, case-insensitive)
+    market_series = df_feat["market"].astype(str)
+    mask = market_series.str.contains(str(market), case=False, regex=False, na=False)
+    matched_markets = sorted(market_series[mask].unique())
+
+    if not matched_markets:
+        raise ValueError(
+            f"No market matched '{market}'. "
+            f"Available markets in df_feat: {sorted(market_series.unique())[:10]}"
+        )
+
+    # Since you typically pass a single-market df, pick the first resolved full name
+    resolved_market = matched_markets[0]
+
+    # Snapshot at resolved market + date
+    snap = df_feat[
+        (df_feat["market"] == resolved_market) &
+        (pd.to_datetime(df_feat["date"], errors="coerce") == target_date)
+    ].copy()
+
     if snap.empty:
-        raise ValueError(f"No data for market='{market}' at date={latest_date}")
+        available_dates = sorted(pd.to_datetime(
+            df_feat[df_feat["market"] == resolved_market]["date"], errors="coerce"
+        ).dropna().unique())
 
+        raise ValueError(
+            f"No data for market='{resolved_market}' at date={target_date.date()}. "
+            f"Example available dates: {available_dates[-5:]}"
+        )
+
+    # Scoring
     snap["raw_score"] = snap.apply(group_direction_score, axis=1)
     snap["weight"] = snap["group"].map(group_weights).fillna(0.2)
     snap["weighted_score"] = snap["raw_score"] * snap["weight"]
@@ -63,10 +119,11 @@ def cot_weekly_bias_engine(df_feat: pd.DataFrame, market: str, group_weights: Di
     ]].sort_values("weighted_score", ascending=False)
 
     return {
-        "market": market,
-        "date": latest_date,
+        "market": resolved_market,
+        "date": target_date,
         "bias": bias,
         "confidence": confidence,
         "score": round(normalized_score, 3),
         "breakdown": breakdown,
     }
+
