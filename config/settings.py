@@ -152,7 +152,7 @@ DEFAULT_DATE_COL = "Report_Date_as_YYYY-MM-DD"
 # -------------------------
 ROLLING_LOOKBACK = 52       # weeks
 MIN_PERIODS = 26            # weeks
-EXTREME_PCT = 0.90          # top/bottom 10%
+EXTREME_PCT = 0.70          # top/bottom 30%
 
 # -------------------------
 # Group weights (bias engine)
