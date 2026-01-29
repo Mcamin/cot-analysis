@@ -42,13 +42,13 @@ cot-analysis/
 
 ### Prerequisites
 - Python 3.8+
-- Pandas, NumPy, Matplotlib
+- Pandas, NumPy, Matplotlib, Yahoo Finance
 
 ### Setup
 1. Clone the repository.
 2. Install dependencies (recommended to use a virtual environment):
    ```bash
-   pip install pandas numpy matplotlib cftc-cot
+   pip install pandas numpy matplotlib cftc-cot yfinance
    ```
 
 ### Usage
